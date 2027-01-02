@@ -17,3 +17,13 @@ node -e "console.log(require('crypto').createHash('sha256').update(require('fs')
 ```
 
 The e2e test fails if the hash is stale.
+
+## Team hours page
+
+Open `hours.html` in a browser. It is one static file with no external requests, and its CSP hash is maintained the same way as `index.html`.
+
+Test:
+
+```bash
+NODE_PATH=/Users/Shared/30wop-labs/tools/node_modules node tests/hours.e2e.cjs
+```
