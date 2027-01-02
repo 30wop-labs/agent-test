@@ -16,6 +16,27 @@ const AxeSource = require('axe-core').source;
     assert.strictEqual(await page.locator('html').getAttribute('lang'), 'en');
     assert.strictEqual(await page.title(), 'Welcome to 30WOP Labs');
     assert.deepStrictEqual(external, []);
+    // CSP: hash-only style-src, intended styles applied, extra inline style blocked
+    const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
+    const styleSrc = csp.split(';').map(s => s.trim()).find(s => s.startsWith('style-src'));
+    assert.match(styleSrc, /^style-src 'sha256-[A-Za-z0-9+/]+=*'$/);
+    assert.ok(!styleSrc.includes('unsafe-inline'));
+    const look = () => page.evaluate(() => ({
+      margin: getComputedStyle(document.body).marginTop,
+      mainWidth: getComputedStyle(document.querySelector('main')).maxWidth,
+      color: getComputedStyle(document.body).color,
+      bg: getComputedStyle(document.body).backgroundColor,
+    }));
+    const before = await look();
+    assert.deepStrictEqual(before, { margin: '0px', mainWidth: '640px', color: 'rgb(26, 26, 26)', bg: 'rgb(255, 255, 255)' });
+    await page.evaluate(() => {
+      const s = document.createElement('style');
+      s.textContent = 'body { background: rgb(255, 0, 0) !important; }';
+      document.head.appendChild(s);
+      document.querySelector('h1').setAttribute('style', 'color: rgb(255, 0, 0)');
+    });
+    assert.deepStrictEqual(await look(), before);
+    assert.strictEqual(await page.evaluate(() => getComputedStyle(document.querySelector('h1')).color), 'rgb(26, 26, 26)');
     await page.evaluate(AxeSource);
     const res = await page.evaluate(() => axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag22aa', 'best-practice'] }));
     assert.deepStrictEqual(res.violations.map(v => v.id), []);
